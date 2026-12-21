@@ -264,3 +264,8 @@ th.num { text-align: right; }
 @media (max-width: 760px) { .split-2, .anon-blocks { grid-template-columns: 1fr !important; } }
 .ttb-pt:not(.first):not(.last) .lbl { top: auto; bottom: -26px; }
 .ttb-track { margin-bottom: 30px; }
+
+.globe { position: relative; }
+.globe-hint { position: absolute; left: 20px; bottom: 14px; margin: 0; font-size: 12px; color: var(--brown-700); letter-spacing: 0.04em; }
+.map-box { display: flex; align-items: center; }
+.map-box > .globe { flex: 1; }
