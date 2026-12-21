@@ -1,0 +1,38 @@
+import { useEffect, useState } from 'react'
+import { ANON, DECISION, clock, flag } from '../format.js'
+
+// Replays the last 160 log lines as if they were arriving now.
+export default function LiveTail({ tail, onPick }) {
+  const [n, setN] = useState(24)
+  useEffect(() => {
+    const id = setInterval(() => setN((x) => (x >= tail.length ? 24 : x + 1)), 900)
+    return () => clearInterval(id)
+  }, [tail.length])
+  const rows = tail.slice(Math.max(0, n - 24), n).reverse()
+
+  return (
+    <section className="section dark" id="tail">
+      <p className="eyebrow"><span className="live-dot" />Edge log · replay</p>
+      <div className="split">
+        <h2 className="h2">The raw feed.</h2>
+        <p className="lede">Normalized from WAF, API gateway and auth logs into one schema. Click any line to investigate the IP.</p>
+      </div>
+      <div className="tail">
+        {rows.map((l) => (
+          <div className="tail-row" key={`${l.t}-${l.ip}-${l.path}`} onClick={() => onPick(l.ip)}>
+            <span style={{ opacity: 0.6 }}>{clock(l.t)}</span>
+            <span className="opt">{flag(l.cc)}</span>
+            <span>{l.ip}</span>
+            <span className="opt">{l.method}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.path}</span>
+            <span style={{ color: l.status >= 400 ? '#f35a27' : '#a8a29f' }}>{l.status}</span>
+            <span className="opt">
+              <span className="dec" style={{ background: DECISION[l.decision].color, color: l.decision === 'allow' ? '#fff' : '#000' }}>{l.decision}</span>
+              {l.anonymizer !== 'none' && <span style={{ color: ANON[l.anonymizer].color, marginLeft: 8 }}>{ANON[l.anonymizer].label}</span>}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
