@@ -21,8 +21,8 @@ export default function Splash({ leaving = false }) {
         <svg viewBox="-40 -40 128 110" className="splash-mark">
           <defs>
             <linearGradient id="beam" x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="#f0ff9c" stopOpacity="0.55" />
-              <stop offset="1" stopColor="#f0ff9c" stopOpacity="0" />
+              <stop offset="0" stopColor="#ffb020" stopOpacity="0.6" />
+              <stop offset="1" stopColor="#ffb020" stopOpacity="0" />
             </linearGradient>
           </defs>
           <g className="splash-beam" style={{ animationDelay: `${REVEAL[2] + 0.15}s` }}>
@@ -35,7 +35,7 @@ export default function Splash({ leaving = false }) {
             fill="#f4ece6"
           />
           <rect className="splash-tower" style={{ animationDelay: `${REVEAL[1]}s` }} x="34" y="0" width="14" height="30" fill="#f4ece6" />
-          <rect className="splash-window" style={{ animationDelay: `${REVEAL[2]}s` }} x="38" y="6" width="6" height="6" />
+          <rect className="splash-window" style={{ animationDelay: `${REVEAL[2]}s` }} x="38" y="6" width="6" height="6" stroke="#1c1417" strokeWidth="0.6" />
         </svg>
         <div className="splash-word" style={{ animationDelay: `${REVEAL[3]}s` }}>Watchtower</div>
         <div className="splash-sub" style={{ animationDelay: `${REVEAL[3] + 0.15}s` }}>Security platform concept</div>
