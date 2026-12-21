@@ -45,3 +45,19 @@ Object.assign(H, {
   localHour: 'Requests by hour on the local solar clock at the inferred origin, as a share of each group\'s total so the two groups compare fairly.',
   corridors: 'Origin → exit country pairs for anonymized traffic, ranked by requests. Red = the corridor\'s IPs were blocked.',
 })
+
+Object.assign(H, {
+  ruleLab: 'Pick a rule, change its threshold or window, and the Python API replays it over every request from the last 24 hours: who it would have caught, how fast, and who it would have hurt.',
+  labThreshold: 'How many matching requests from one IP trigger the rule. Lower catches attackers sooner but risks catching real customers.',
+  labWindow: 'The sliding window the count is taken over. A longer window catches slow attackers but also more customers.',
+  labCaught: 'Attackers of the type this rule targets that would have been detected with these settings.',
+  labFp: 'Real customers (including travellers on VPNs) this setting would have blocked. Customers mistype passwords and refresh the FX rate a lot.',
+  labTtb: 'Median seconds from the first matching request to the block, for the attackers caught, compared with today\'s production setting.',
+  labSweep: 'Every threshold in the range replayed with the current window. The best setting catches every attacker (green flat at the top) while the red line stays at zero.',
+  labWho: 'Customers this setting would have blocked. Click one to see why they tripped the rule.',
+  accounts: 'Accounts used from more than one IP in the last 24 hours, ranked by how suspicious the pattern is.',
+  verdict: 'Takeover: an attacker got in. Targeted: someone attacked the login. Review: impossible travel without a confirmed attack. Travelling: the owner on a VPN, same device. Normal: nothing odd.',
+  lanes: 'Each row is one IP that used this account; bars are sessions (a gap of 30 minutes starts a new one). Hover a bar for details, click an IP to investigate it.',
+  travel: 'Distance and time between consecutive sessions from different IPs. Over 900 km/h (faster than a plane) is impossible travel.',
+  api: 'Each endpoint is a Python serverless function on Vercel, standard library only. Responses are cached at the edge.',
+})

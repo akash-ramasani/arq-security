@@ -3,6 +3,7 @@ import { geoOrthographic, geoPath, geoGraticule10, geoDistance, geoInterpolate, 
 import { feature, mesh } from 'topojson-client'
 import world from 'world-atlas/countries-110m.json'
 import { ANON, fmt, flag } from '../format.js'
+import { pings } from '../live.js'
 
 const land = feature(world, world.objects.countries)
 const borders = mesh(world, world.objects.countries, (a, b) => a !== b)
@@ -199,6 +200,20 @@ export default function Globe({ actors, onPick }) {
           ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke()
         }
         hits.push({ a, x, y, r })
+      }
+      // live pings: an expanding ring where each new request lands
+      const tnow = performance.now()
+      for (const p of pings) {
+        const age = (tnow - p.born) / 1600
+        if (age < 0 || age > 1) continue
+        const ll = [p.lon, p.lat]
+        if (geoDistance(ll, center) > Math.PI / 2 - 0.02) continue
+        const [x, y] = proj(ll)
+        ctx.strokeStyle = p.decision === 'block' ? '#f35a27' : p.decision === 'challenge' ? '#e2e475' : '#f4ece6'
+        ctx.globalAlpha = 1 - age
+        ctx.lineWidth = 1.4
+        ctx.beginPath(); ctx.arc(x, y, 3 + age * 18, 0, Math.PI * 2); ctx.stroke()
+        ctx.globalAlpha = 1
       }
       s.hits = hits
       raf = requestAnimationFrame(frame)

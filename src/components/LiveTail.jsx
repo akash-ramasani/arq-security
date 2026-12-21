@@ -4,20 +4,27 @@ import { Help } from './Help.jsx'
 import { H } from '../help.js'
 
 // Replays the last 160 log lines as if they were arriving now.
-export default function LiveTail({ tail, onPick }) {
+export default function LiveTail({ tail, onPick, live, setLive, liveEvents }) {
   const [n, setN] = useState(24)
   useEffect(() => {
+    if (live) return
     const id = setInterval(() => setN((x) => (x >= tail.length ? 24 : x + 1)), 900)
     return () => clearInterval(id)
-  }, [tail.length])
-  const rows = tail.slice(Math.max(0, n - 24), n).reverse()
+  }, [tail.length, live])
+  const rows = live && liveEvents.length ? liveEvents.slice(-24).reverse() : tail.slice(Math.max(0, n - 24), n).reverse()
 
   return (
     <section className="section dark" id="tail">
-      <p className="eyebrow"><span className="live-dot" />Edge log · replay<Help text={H.tail} align="start" /></p>
+      <p className="eyebrow"><span className="live-dot" />Edge log · {live ? 'live' : 'replay'}<Help text={H.tail} align="start" /></p>
       <div className="split">
         <h2 className="h2">The raw feed.</h2>
-        <p className="lede">Normalized from WAF, API gateway and auth logs into one schema. Click any line to investigate the IP.</p>
+        <div>
+          <p className="lede" style={{ marginBottom: 20 }}>Normalized from WAF, API gateway and auth logs into one schema. Click any line to investigate the IP.</p>
+          <div className="seg" style={{ maxWidth: 320 }}>
+            <button className={live ? 'on' : ''} onClick={() => setLive(true)}>Live stream</button>
+            <button className={!live ? 'on' : ''} onClick={() => setLive(false)}>Replay last 24h</button>
+          </div>
+        </div>
       </div>
       <div className="tail">
         {rows.map((l) => (

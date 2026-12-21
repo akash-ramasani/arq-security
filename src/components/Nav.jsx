@@ -6,7 +6,7 @@ export const Mark = ({ size = 30, color = '#f4ece6' }) => (
   </svg>
 )
 
-export default function Nav() {
+export default function Nav({ live, liveCount }) {
   return (
     <nav className="nav">
       <a href="#" className="wordmark">
@@ -14,12 +14,15 @@ export default function Nav() {
         <span>Watchtower</span>
       </a>
       <span className="chip-dark">Security</span>
+      {live && <span className="nav-live"><span className="live-dot" />Live · +{liveCount.toLocaleString()}</span>}
       <div className="nav-links">
         <a href="#map">Geo</a>
-        <a href="#anonymizers">VPN &amp; proxies</a>
+        <a href="#anonymizers">VPNs</a>
         <a href="#endpoints">Endpoints</a>
         <a href="#ttb">Time to block</a>
-        <a href="#platform">Platform</a>
+        <a href="#accounts">Accounts</a>
+        <a href="#rules">Rule lab</a>
+        <a href="#api">API</a>
         <a className="btn-white" href="#investigate">Investigate IP</a>
       </div>
     </nav>

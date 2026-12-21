@@ -124,6 +124,7 @@ class Actor:
     origin_country: str  # inferred true origin (tz, accept-language, RTT triangulation)
     origin_confidence: float
     account: str | None
+    device: str = ""
     requests: list = field(default_factory=list)
     rule: str | None = None
     first_bad: float | None = None
@@ -302,7 +303,7 @@ def _detect_and_block(r, a: Actor, reqs, rule):
     out = []
     for q in reqs:
         if q["t"] >= blocked:
-            q = dict(q, status=403, decision="block")
+            q = dict(q, status=403, decision="block", orig=q["status"])
         elif q["t"] >= detected:
             q = dict(q, decision="challenge")
         else:
@@ -313,7 +314,8 @@ def _detect_and_block(r, a: Actor, reqs, rule):
     for _ in range(r.randint(3, 25)):
         t += r.uniform(0.5, 6)
         last = out[-1]
-        out.append({"t": round(t, 3), "method": last["method"], "path": last["path"], "status": 403, "decision": "block"})
+        out.append({"t": round(t, 3), "method": last["method"], "path": last["path"], "status": 403, "decision": "block",
+                    "orig": last.get("orig", last["status"])})
     a.rule, a.first_bad, a.detected_at, a.blocked_at = rule, first_bad, detected, blocked
     return out
 
@@ -348,7 +350,7 @@ def _actor_summary(a: Actor) -> dict:
         "exit": {"country": a.exit_country, "name": COUNTRY_NAMES[a.exit_country], "city": a.exit_city, "lat": a.lat, "lon": a.lon},
         "origin": {"country": a.origin_country, "name": COUNTRY_NAMES[a.origin_country], "confidence": a.origin_confidence,
                    "lat": CITIES[a.origin_country][0][1], "lon": CITIES[a.origin_country][0][2]},
-        "anonymizer": a.anonymizer, "provider": a.provider, "account": a.account,
+        "anonymizer": a.anonymizer, "provider": a.provider, "account": a.account, "device": a.device,
         "requests": len(reqs),
         "blocked_requests": sum(1 for q in reqs if q.get("decision") == "block"),
         "first_seen": reqs[0]["t"] if reqs else None, "last_seen": reqs[-1]["t"] if reqs else None,
@@ -422,10 +424,12 @@ def _summarize(actors: list[Actor], start: float, now: float) -> dict:
         hist.append({"lo": lo, "hi": hi, "n": sum(1 for v in ttbs if v >= lo and (hi is None or v < hi))})
 
     geo = _geo_analysis(actors)
+    accounts = account_index(actors)
 
     return {
         "generated_at": now, "window": {"start": start, "end": now, "bucket_s": BUCKET_S},
         "geo": geo,
+        "accounts": accounts,
         "kpis": {
             "requests": total,
             "blocked_requests": sum(t["block"] for t in timeline),
@@ -522,6 +526,7 @@ def lookup(ip: str, now: float | None = None) -> dict:
     kind, _, anon = r.choice(PROFILES[1:] + [PROFILES[0]] * 3)
     a = _make_actor(r, kind, anon, set())
     a.ip = ip
+    a.device = _device(ip)
     if kind in ("customer", "traveler_vpn"):
         a.requests = [dict(q, decision="allow") for q in _customer_traffic(r, a, start)]
     else:
@@ -532,9 +537,21 @@ def lookup(ip: str, now: float | None = None) -> dict:
     return _detail(a, start, end, known=False)
 
 
+_CACHE: dict = {}
+
+
 def _build_with_actors(now):
     # snap to the quarter hour so repeated calls return a stable snapshot
     now = now - (now % BUCKET_S)
+    if now in _CACHE:
+        return _CACHE[now]
+    built = _generate(now)
+    _CACHE.clear()
+    _CACHE[now] = built
+    return built
+
+
+def _generate(now):
     start = now - WINDOW_S
     r = random.Random(SEED)
     used: set = set()
@@ -551,10 +568,54 @@ def _build_with_actors(now):
             else:
                 raw, rule = _attack_traffic(r, a, start)
                 reqs = _detect_and_block(r, a, raw, rule)
+            a.device = _device(a.ip)
+            if kind == "customer":
+                reqs = _humanize(a, reqs, start)
             a.requests = [q for q in reqs if q["t"] < now]
             a.risk = _risk(a)
             actors.append(a)
+    _link_accounts(actors)
     return actors, start, now
+
+
+def _device(seed: str) -> str:
+    return "dev_" + hashlib.sha256(("device|" + seed).encode()).hexdigest()[:6]
+
+
+def _humanize(a: Actor, reqs: list, start: float) -> list:
+    """Real customers mistype passwords and some watch the USD/MXN rate like a hawk.
+    Both matter: they are what a too-tight rule would wrongly block."""
+    r = _rng("human", a.ip)
+    out = []
+    for q in reqs:
+        if q["path"] == "/v1/auth/login" and q["status"] == 200 and r.random() < 0.22:
+            k = r.choice([1, 1, 2, 3, 4])
+            for i in range(k):
+                out.append({"t": round(q["t"] - (k - i) * r.uniform(4, 11), 3), "method": "POST",
+                            "path": "/v1/auth/login", "status": 401, "decision": "allow"})
+        out.append(q)
+    if r.random() < 0.15:  # rate watcher: refreshes the FX rate during a volatile window
+        t = start + r.uniform(WINDOW_S * 0.1, WINDOW_S * 0.85)
+        for _ in range(r.randint(40, 170)):
+            out.append({"t": round(t, 3), "method": "GET", "path": "/v1/rates/usd-mxn", "status": 200, "decision": "allow"})
+            t += r.uniform(1.5, 6)
+    return sorted(out, key=lambda q: q["t"])
+
+
+def _link_accounts(actors: list) -> None:
+    """Attackers that log in do it to someone's account; travellers on a VPN are often
+    the same person as a customer at home, on the same phone."""
+    r = _rng("accounts")
+    customers = [a for a in actors if a.kind == "customer"]
+    victims = r.sample(customers, k=min(len(customers), 12))
+    vi = 0
+    for a in actors:
+        if a.kind in ("account_takeover", "otp_bruteforce", "tor_transfer"):
+            a.account = victims[vi % len(victims)].account
+            vi += 1
+        elif a.kind == "traveler_vpn" and r.random() < 0.55:
+            home = r.choice(customers)
+            a.account, a.device = home.account, home.device
 
 
 def _detail(a: Actor, start, end, known: bool) -> dict:
@@ -607,3 +668,292 @@ def _haversine(lat1, lon1, lat2, lon2):
     p = math.pi / 180
     a = 0.5 - math.cos((lat2 - lat1) * p) / 2 + math.cos(lat1 * p) * math.cos(lat2 * p) * (1 - math.cos((lon2 - lon1) * p)) / 2
     return 12742 * math.asin(math.sqrt(a))
+
+
+# ============================================================ 1. rule lab
+
+REPLAY_RULES = {
+    "R-101": {"name": "Credential stuffing velocity", "unit": "failed logins", "threshold": 12, "window": 60,
+              "t_range": [2, 40], "w_range": [10, 600], "targets": ["cred_stuffing"], "stage": "rate",
+              "match": lambda q: q["path"] == "/v1/auth/login" and q.get("orig", q["status"]) == 401},
+    "R-114": {"name": "OTP brute force", "unit": "OTP failures", "threshold": 6, "window": 120,
+              "t_range": [2, 20], "w_range": [30, 900], "targets": ["otp_bruteforce"], "stage": "rate",
+              "match": lambda q: q["path"] == "/v1/auth/otp/verify" and q.get("orig", q["status"]) == 401},
+    "R-122": {"name": "Card BIN enumeration", "unit": "card verifications", "threshold": 8, "window": 300,
+              "t_range": [2, 40], "w_range": [30, 1800], "targets": ["card_enum"], "stage": "rate",
+              "match": lambda q: q["path"] == "/v1/cards/verify"},
+    "R-162": {"name": "Scraping cadence", "unit": "rate reads", "threshold": 300, "window": 600,
+              "t_range": [20, 400], "w_range": [60, 1800], "targets": ["scraper"], "stage": "rate",
+              "match": lambda q: q["path"].startswith("/v1/rates")},
+}
+_STAGE_LATENCY = {k: (lo + hi) / 2 for k, (lo, hi) in RESPONSE_PIPELINE.items()}
+_GOOD = ("customer", "traveler_vpn")
+
+
+def _replay_one(rule: dict, threshold: int, window: int, actors: list) -> dict:
+    caught, missed, fps, ttbs = [], [], [], []
+    absorbed = customer_blocked = 0
+    targets = set(rule["targets"])
+    latency = _STAGE_LATENCY[rule["stage"]]
+    for a in actors:
+        times = [q["t"] for q in a.requests if rule["match"](q)]
+        detect = None
+        j = 0
+        for i, t in enumerate(times):
+            while times[j] <= t - window:
+                j += 1
+            if i - j + 1 >= threshold:
+                detect = t + 0.6
+                break
+        if detect is None:
+            if a.kind in targets:
+                missed.append(a.ip)
+            continue
+        block = detect + latency
+        after = sum(1 for q in a.requests if q["t"] >= block)
+        if a.kind in _GOOD:
+            fps.append({"ip": a.ip, "label": a.label, "account": a.account, "blocked_requests": after})
+            customer_blocked += after
+        else:
+            absorbed += after
+            if a.kind in targets:
+                caught.append(a.ip)
+                ttbs.append(block - times[0])
+    total = sum(1 for a in actors if a.kind in targets)
+    return {
+        "threshold": threshold, "window": window, "targets": total,
+        "caught": len(caught), "missed": missed, "false_positives": fps,
+        "customer_requests_blocked": customer_blocked, "requests_absorbed": absorbed,
+        "median_ttb_s": _median(ttbs),
+    }
+
+
+def replay(rule_id: str, threshold: int | None = None, window: int | None = None, now: float | None = None) -> dict:
+    rule = REPLAY_RULES.get(rule_id)
+    if not rule:
+        return {"error": f"unknown rule; try one of {', '.join(REPLAY_RULES)}"}
+    lo, hi = rule["t_range"]
+    wlo, whi = rule["w_range"]
+    threshold = max(lo, min(hi, int(threshold or rule["threshold"])))
+    window = max(wlo, min(whi, int(window or rule["window"])))
+    actors, start, end = _build_with_actors(now or time.time())
+    steps = sorted({round(lo + (hi - lo) * i / 19) for i in range(20)})
+    sweep = []
+    for t in steps:
+        r = _replay_one(rule, t, window, actors)
+        sweep.append({"threshold": t, "caught": r["caught"], "fp": len(r["false_positives"]), "median_ttb_s": r["median_ttb_s"]})
+    return {
+        "rule": rule_id, "name": rule["name"], "unit": rule["unit"], "stage": rule["stage"],
+        "t_range": rule["t_range"], "w_range": rule["w_range"],
+        "default": {"threshold": rule["threshold"], "window": rule["window"]},
+        "baseline": _replay_one(rule, rule["threshold"], rule["window"], actors),
+        "current": _replay_one(rule, threshold, window, actors),
+        "sweep": sweep,
+        "as_code": _rule_yaml(rule_id, rule, threshold, window),
+    }
+
+
+def _rule_yaml(rule_id, rule, threshold, window):
+    return (
+        f"id: {rule_id}\n"
+        f"name: {rule['name']}\n"
+        f"stage: stream.{rule['stage']}\n"
+        f"match: {rule['unit']}\n"
+        f"key: source_ip\n"
+        f"condition: count >= {threshold} within {window}s\n"
+        f"action:\n"
+        f"  - waf.block_ip: {{ttl: 24h}}\n"
+        f"  - slack.notify: '#sec-alerts'\n"
+        f"  - jira.ticket: {{project: SEC, severity: high}}\n"
+        f"tests:\n"
+        f"  replay: last_24h\n"
+        f"  max_false_positives: 0\n"
+    )
+
+
+# ========================================================= 2. accounts
+
+def _sessions(a: Actor) -> list:
+    out, cur = [], None
+    for q in a.requests:
+        if cur is None or q["t"] - cur["end"] > 1800:
+            cur = {"ip": a.ip, "start": q["t"], "end": q["t"], "requests": 0, "failed": 0, "blocked": 0,
+                   "money": False, "country": a.exit_country, "country_name": COUNTRY_NAMES[a.exit_country],
+                   "city": a.exit_city, "lat": a.lat, "lon": a.lon, "device": a.device,
+                   "anonymizer": a.anonymizer, "provider": a.provider, "kind": a.kind}
+            out.append(cur)
+        cur["end"] = q["t"]
+        cur["requests"] += 1
+        cur["failed"] += 1 if q.get("orig", q["status"]) in (401, 402) else 0
+        cur["blocked"] += 1 if q.get("decision") == "block" else 0
+        cur["money"] = cur["money"] or q["path"] in ("/v1/transfers", "/v1/payees")
+    return out
+
+
+def _travel(sessions: list) -> list:
+    legs = []
+    for a, b in zip(sessions, sessions[1:]):
+        if a["ip"] == b["ip"]:
+            continue
+        km = _haversine(a["lat"], a["lon"], b["lat"], b["lon"])
+        hours = max((b["start"] - a["end"]) / 3600, 1 / 60)
+        legs.append({"from": a["city"], "from_cc": a["country"], "to": b["city"], "to_cc": b["country"],
+                     "km": round(km), "minutes": round((b["start"] - a["end"]) / 60, 1), "kmh": round(km / hours),
+                     "impossible": km / hours > 900 and km > 300})
+    return legs
+
+
+def _account_verdict(members: list, legs: list) -> str:
+    kinds = {a.kind for a in members}
+    if kinds & {"account_takeover", "tor_transfer"}:
+        return "Takeover"
+    if "otp_bruteforce" in kinds:
+        return "Targeted"
+    if any(l["impossible"] for l in legs):
+        return "Review"
+    if "traveler_vpn" in kinds:
+        return "Travelling"
+    return "Normal"
+
+
+def account_index(actors: list) -> list:
+    by: dict = {}
+    for a in actors:
+        if a.account:
+            by.setdefault(a.account, []).append(a)
+    out = []
+    for acct, members in by.items():
+        if len(members) < 2:
+            continue
+        sessions = sorted((s for a in members for s in _sessions(a)), key=lambda s: s["start"])
+        legs = _travel(sessions)
+        out.append({
+            "account": acct, "ips": len(members), "devices": len({a.device for a in members}),
+            "countries": sorted({a.exit_country for a in members}),
+            "max_kmh": max((l["kmh"] for l in legs), default=0),
+            "blocked": any(a.blocked_at for a in members),
+            "verdict": _account_verdict(members, legs),
+            "sessions": len(sessions),
+        })
+    order = {"Takeover": 0, "Targeted": 1, "Review": 2, "Travelling": 3, "Normal": 4}
+    return sorted(out, key=lambda x: (order[x["verdict"]], -x["max_kmh"]))
+
+
+def account(acct: str, now: float | None = None) -> dict:
+    actors, start, end = _build_with_actors(now or time.time())
+    members = [a for a in actors if a.account == acct]
+    if not members:
+        return {"error": "no such account in the last 24h"}
+    sessions = sorted((s for a in members for s in _sessions(a)), key=lambda s: s["start"])
+    legs = _travel(sessions)
+    home = min(members, key=lambda a: (a.kind not in _GOOD, a.anonymizer != "none"))
+    signals = []
+    devices = {a.device for a in members}
+    if len(devices) > 1:
+        signals.append({"k": "New device", "v": f"{len(devices)} devices on one account", "weight": "high" if any(a.kind not in _GOOD for a in members) else "medium"})
+    for l in legs:
+        if l["impossible"]:
+            signals.append({"k": "Impossible travel", "v": f"{l['from']} → {l['to']}: {l['km']:,} km in {l['minutes']} min ({l['kmh']:,} km/h)", "weight": "high"})
+    fails = sum(s["failed"] for s in sessions)
+    if fails:
+        signals.append({"k": "Failed auth", "v": f"{fails} failed logins / OTPs", "weight": "high" if fails > 5 else "low"})
+    if any(s["money"] and s["anonymizer"] != "none" for s in sessions):
+        signals.append({"k": "Money movement via anonymizer", "v": "Payee or transfer from a VPN / Tor session", "weight": "high"})
+    if not signals:
+        signals.append({"k": "Consistent", "v": "Same device, plausible travel", "weight": "low"})
+    return {
+        "account": acct, "window": {"start": start, "end": end},
+        "verdict": _account_verdict(members, legs),
+        "home": {"country": home.exit_country, "name": COUNTRY_NAMES[home.exit_country], "city": home.exit_city},
+        "ips": [_actor_summary(a) for a in members],
+        "sessions": sessions, "travel": legs, "signals": signals,
+    }
+
+
+# ===================================================== 3. incident report
+
+def report(ip: str, now: float | None = None) -> dict:
+    d = lookup(ip, now)
+    if "error" in d:
+        return d
+    from datetime import datetime, timezone
+
+    def ts(t):
+        return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC") if t else "n/a"
+
+    blocked = d["status"] == "blocked"
+    sev = "High" if blocked and d["kind"] in ("account_takeover", "tor_transfer", "otp_bruteforce") else ("Medium" if blocked else "Low")
+    title = f"[{sev}] {d['label']} from {d['ip']} ({d['exit']['name']} via {d['provider']})"
+    paths = {}
+    for q in d["requests_log"]:
+        k = f"{q['method']} {q['path']}"
+        paths[k] = paths.get(k, 0) + 1
+    lines = [
+        f"# {title}", "",
+        "## Summary",
+        (f"{d['label']} activity from `{d['ip']}` was detected by **{d['rule']} {d['rule_name']}** and blocked at the edge "
+         f"**{d['seconds_to_block']:.1f}s** after the first malicious request. {d['blocked_requests']:,} follow-up requests were refused."
+         if blocked else
+         f"No detection rule fired for `{d['ip']}`. Status: **{d['status']}**. Filed for review because of the signals below."),
+        "",
+        "## Timeline (UTC)",
+    ]
+    if d["response_timeline"]:
+        for e in d["response_timeline"]:
+            lines.append(f"- {ts(e['t'])} | {e['label']}")
+    else:
+        lines += [f"- {ts(d['first_seen'])} | First seen", f"- {ts(d['last_seen'])} | Last seen"]
+    lines += [
+        "", "## Indicators",
+        f"- IP: `{d['ip']}`",
+        f"- Network: {d['asn']} {d['org']} ({d['anonymizer']}, {d['provider']})",
+        f"- Exit: {d['exit']['city']}, {d['exit']['name']}",
+        f"- Inferred origin: {d['origin']['name']} ({round(d['origin']['confidence'] * 100)}% confidence, {d['origin_to_exit_km']:,} km from exit)",
+        f"- Account: {d['account'] or 'none'}  |  Device: {d['device']}",
+        "", "## Endpoints",
+    ]
+    lines += [f"- `{k}`: {v}" for k, v in sorted(paths.items(), key=lambda kv: -kv[1])]
+    lines += ["", "## Signals"] + [f"- {s['k']}: {s['v']}" for s in d["signals"]]
+    lines += [
+        "", "## Actions taken",
+        ("- IP added to WAF block list (TTL 24h)\n- Alert posted to #sec-alerts" if blocked else "- None (monitoring)"),
+        "", "## Follow-ups",
+    ]
+    if d["account"] and blocked:
+        lines.append(f"- Force password reset and revoke sessions for {d['account']}")
+    if d["anonymizer"] != "none":
+        lines.append(f"- Review other IPs from {d['provider']} / {d['asn']} in the last 7 days")
+    if d["seconds_to_block"] and d["seconds_to_block"] > 60:
+        lines.append(f"- Time to block was {d['seconds_to_block']:.0f}s: consider tightening {d['rule']} in the rule lab")
+    lines.append("- Confirm no customer impact (no false-positive reports)")
+    md = "\n".join(lines)
+    slack = (f":rotating_light: *{title}*\n"
+             f"{'Blocked in ' + format(d['seconds_to_block'], '.1f') + 's by ' + d['rule'] if blocked else 'Not blocked, needs review'} · "
+             f"{d['requests']:,} requests · origin {d['origin']['name']} → exit {d['exit']['name']}")
+    return {
+        "ip": d["ip"], "markdown": md, "slack": slack,
+        "ticket": {"project": "SEC", "title": title, "severity": sev,
+                   "labels": ["edge", d["kind"], d["anonymizer"]] + ([d["rule"]] if d["rule"] else []),
+                   "assignee": "security-oncall"},
+    }
+
+
+# ============================================================ 4. live
+
+def live(at: int, span: int = 3, now: float | None = None) -> dict:
+    """Synthetic events for the seconds (at - span, at]. Deterministic per second, so every
+    viewer sees the same stream and the CDN can cache it."""
+    actors, start, end = _build_with_actors(now or time.time())
+    good = [a for a in actors if a.kind in _GOOD and a.requests]
+    bad = [a for a in actors if a.kind not in _GOOD and a.requests]
+    events = []
+    for sec in range(at - span + 1, at + 1):
+        r = _rng("live", sec)
+        for _ in range(r.choice([1, 1, 2, 2, 3, 4])):
+            a = r.choice(bad) if r.random() < 0.32 else r.choice(good)
+            q = r.choice(a.requests)
+            events.append({"t": round(sec + r.random(), 3), "ip": a.ip, "method": q["method"], "path": q["path"],
+                           "status": q["status"], "decision": q.get("decision", "allow"), "cc": a.exit_country,
+                           "anonymizer": a.anonymizer, "lat": a.lat, "lon": a.lon})
+    events.sort(key=lambda e: e["t"])
+    return {"at": at, "span": span, "events": events}

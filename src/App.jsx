@@ -12,12 +12,29 @@ import Investigator from './components/Investigator.jsx'
 import LiveTail from './components/LiveTail.jsx'
 import Platform from './components/Platform.jsx'
 import { Guide } from './components/Help.jsx'
+import Splash from './components/Splash.jsx'
+import RuleLab from './components/RuleLab.jsx'
+import Accounts from './components/Accounts.jsx'
+import ApiDocs from './components/ApiDocs.jsx'
+import { useLive } from './live.js'
+
+// Whether THIS page load has already shown the boot splash. Module level on
+// purpose: React can remount App (StrictMode, HMR), and a splash that replays
+// would stop being a boot and become a tax. A full reload resets the module,
+// which is exactly when a boot splash is right.
+let bootedThisPageLoad = false
+const BOOT_HOLD_MS = 1500
+const FADE_MS = 500
 
 export default function App() {
   const [data, setData] = useState(null)
   const [source, setSource] = useState('api')
   const [ip, setIp] = useState('')
   const invRef = useRef(null)
+  const acctRef = useRef(null)
+  const [acct, setAcct] = useState(null)
+  const [live, setLive] = useState(true)
+  const liveFeed = useLive(live && !!data)
 
   useEffect(() => {
     getJSON('/api/telemetry')
@@ -29,17 +46,46 @@ export default function App() {
     if (data && !ip) setIp((data.actors.find((a) => a.kind === 'account_takeover') || data.actors[0]).ip)
   }, [data])
 
+  const openAccount = (id) => {
+    setAcct(id)
+    acctRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   const investigate = (addr) => {
     setIp(addr)
     invRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  if (!data) return <div className="loading">Loading 24 hours of edge logs…</div>
+  // Hold the splash for 1.5s even when the data is instant: the mark's reveal
+  // finishes around 1.3s, and the extra beat lets it settle before the lift.
+  // The dashboard renders behind the opaque splash as soon as data arrives, so
+  // the hold is spent loading, not waiting.
+  const [bootHold, setBootHold] = useState(!bootedThisPageLoad)
+  useEffect(() => {
+    if (!bootHold) return
+    bootedThisPageLoad = true
+    const timer = setTimeout(() => setBootHold(false), BOOT_HOLD_MS)
+    return () => clearTimeout(timer)
+  }, [bootHold])
+
+  // The splash outlives the hold by one fade, then unmounts: it never blinks off.
+  // Slow data keeps it up past the hold; the fade starts only once the page exists.
+  const splashUp = !data || bootHold
+  const [splashGone, setSplashGone] = useState(bootedThisPageLoad && !bootHold)
+  useEffect(() => {
+    if (splashUp || splashGone) return
+    const timer = setTimeout(() => setSplashGone(true), FADE_MS)
+    return () => clearTimeout(timer)
+  }, [splashUp, splashGone])
+
+  const splash = !splashGone && <Splash leaving={!splashUp} />
+  if (!data) return splash
 
   return (
     <>
-      <Nav />
-      <Hero data={data} />
+      {splash}
+      <Nav live={live} liveCount={liveFeed.count} />
+      <Hero data={data} liveCount={liveFeed.count} />
       <section className="section light" id="overview">
         <Guide
           id="home"
@@ -58,7 +104,7 @@ export default function App() {
             intel, and turns detections into edge blocks without a human in the loop.
           </p>
         </div>
-        <Kpis k={data.kpis} />
+        <Kpis k={data.kpis} live={live ? liveFeed : null} />
         <div style={{ marginTop: 72 }}>
           <Timeline timeline={data.timeline} />
         </div>
@@ -68,10 +114,15 @@ export default function App() {
       <Endpoints rows={data.endpoints} />
       <TimeToBlock data={data} onPick={investigate} />
       <div ref={invRef}>
-        <Investigator ip={ip} setIp={setIp} actors={data.actors} source={source} />
+        <Investigator ip={ip} setIp={setIp} actors={data.actors} source={source} onAccount={openAccount} />
       </div>
-      <LiveTail tail={data.tail} onPick={investigate} />
+      <div ref={acctRef}>
+        <Accounts accounts={data.accounts || []} selected={acct} setSelected={setAcct} onPick={investigate} />
+      </div>
+      <RuleLab onPick={investigate} />
+      <LiveTail tail={data.tail} onPick={investigate} live={live} setLive={setLive} liveEvents={liveFeed.events} />
       <Platform />
+      <ApiDocs sampleIp={data.actors[0].ip} sampleAccount={data.accounts?.[0]?.account || ''} />
       <footer className="footer">
         <div>
           <p style={{ color: '#f4ece6' }}>Watchtower — a security platform concept.</p>

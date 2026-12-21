@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { ANON, DECISION, clock, flag, fmt, getJSON, hm, secs } from '../format.js'
 import { Help } from './Help.jsx'
 import { H } from '../help.js'
+import IncidentReport from './IncidentReport.jsx'
 
-export default function Investigator({ ip, setIp, actors, source }) {
+export default function Investigator({ ip, setIp, actors, source, onAccount }) {
   const [input, setInput] = useState(ip)
   const [res, setRes] = useState(null)
   const [err, setErr] = useState('')
@@ -58,12 +59,13 @@ export default function Investigator({ ip, setIp, actors, source }) {
           <button key={a.ip} onClick={() => setIp(a.ip)}>{a.ip} · {a.label}</button>
         ))}
       </div>
-      {res && !res.error && <Detail d={res} />}
+      {res && !res.error && <Detail key={res.ip} d={res} onAccount={onAccount} />}
     </section>
   )
 }
 
-function Detail({ d }) {
+function Detail({ d, onAccount }) {
+  const [report, setReport] = useState(false)
   const paths = {}
   for (const q of d.requests_log) {
     const k = `${q.method} ${q.path}`
@@ -82,6 +84,11 @@ function Detail({ d }) {
         <span style={{ fontSize: 18 }}>{d.label}</span>
         <span style={{ marginLeft: 'auto', fontSize: 15 }}><Help text={H.risk} align="end" /> Risk <b style={{ fontSize: 28, fontWeight: 300 }}>{d.risk}</b>/100</span>
       </div>
+      <div className="inv-actions">
+        <button className="btn-black" onClick={() => setReport((v) => !v)}>{report ? 'Hide incident report' : 'Write incident report'}</button>
+        {d.account && <button className="btn-outline" onClick={() => onAccount(d.account)}>Open account <span className="mono">{d.account}</span> →</button>}
+      </div>
+      {report && <IncidentReport ip={d.ip} onClose={() => setReport(false)} />}
       {!d.known && <p style={{ margin: '-14px 0 22px', color: 'var(--taupe)', fontSize: 14 }}>Not in today's slice: synthetic profile generated from the address.</p>}
 
       <div className="cards grid-4" style={{ display: 'grid' }}>

@@ -1,6 +1,6 @@
 import { secs, clock } from '../format.js'
 
-export default function Hero({ data }) {
+export default function Hero({ data, liveCount = 0 }) {
   const cols = [0, 1, 2].map((c) => data.tail.filter((_, i) => i % 3 === c))
   return (
     <header className="hero">
@@ -17,7 +17,7 @@ export default function Hero({ data }) {
           ))}
         </div>
       </div>
-      <p className="hero-tag"><span className="live-dot" />Streaming · {data.kpis.requests.toLocaleString()} requests in the last 24h</p>
+      <p className="hero-tag"><span className="live-dot" />Streaming · {(data.kpis.requests + liveCount).toLocaleString()} requests in the last 24h</p>
       <div className="hero-card">
         <div className="hero-copy">
           <h1>Security for the global era.</h1>

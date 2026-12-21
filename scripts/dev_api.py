@@ -1,20 +1,22 @@
 """Local stand-in for the Vercel Python functions: python3 scripts/dev_api.py (port 8787)."""
+import importlib
 import os
 import sys
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
-import ip as ip_fn  # noqa: E402
-import telemetry  # noqa: E402
+ROUTES = {name: importlib.import_module(name).handler for name in ("telemetry", "ip", "replay", "account", "report", "live")}
 
 
-class Router(telemetry.handler):
+class Router(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path.startswith("/api/ip"):
-            return ip_fn.handler.do_GET(self)
-        if self.path.startswith("/api/telemetry"):
-            return telemetry.handler.do_GET(self)
-        self.send_error(404)
+        name = self.path.split("?")[0].removeprefix("/api/").strip("/")
+        if name not in ROUTES:
+            return self.send_error(404)
+        ROUTES[name].do_GET(self)
+
+    def log_message(self, *a):
+        pass
 
 
 if __name__ == "__main__":
