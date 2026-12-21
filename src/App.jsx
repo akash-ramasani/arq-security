@@ -15,7 +15,7 @@ import Platform from './components/Platform.jsx'
 export default function App() {
   const [data, setData] = useState(null)
   const [source, setSource] = useState('api')
-  const [ip, setIp] = useState(() => new URLSearchParams(location.search).get('ip') || '')
+  const [ip, setIp] = useState('')
   const invRef = useRef(null)
 
   useEffect(() => {
@@ -23,10 +23,6 @@ export default function App() {
       .then(setData)
       .catch(() => getJSON('/snapshot.json').then((d) => (setSource('snapshot'), setData(d))))
   }, [])
-
-  useEffect(() => {
-    if (ip) history.replaceState(null, '', `?ip=${encodeURIComponent(ip)}${location.hash}`)
-  }, [ip])
 
   useEffect(() => {
     if (data && !ip) setIp((data.actors.find((a) => a.kind === 'account_takeover') || data.actors[0]).ip)
