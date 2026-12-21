@@ -46,6 +46,8 @@ export default function WorldMap({ actors, geo, onPick }) {
                 <span key={k}><i style={{ background: v.color }} />{v.label} · {shown.filter((a) => a.anonymizer === k).length} IPs</span>
               ))}
               <span><i style={{ border: '1px solid #d94218', background: 'transparent' }} />Pulsing ring = blocked</span>
+              <span><i style={{ background: '#efe4d6' }} />Day side (sunlit now)</span>
+              <span><i style={{ background: '#0b1020', border: '1px solid #444' }} />Night side · <span style={{ color: '#ffd98a' }}>dotted line</span> = sunrise / sunset</span>
             </div>
           </div>
           <div>

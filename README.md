@@ -19,7 +19,7 @@ A concept internal security platform for a cross-border consumer fintech, built 
 - **Incident reports**: one click from any IP to a markdown write-up, a Slack alert and ticket fields
 - **Live mode**: a CDN-cached event stream that pings the globe and feeds the log tail and KPIs
 - **API docs**: every endpoint with parameters, `curl`, and a working "Try it"
-- **Boot splash**: shown once per page load and held for at least 1.5s while the page assembles behind it, then faded out
+- **Boot splash**: shown once per page load and held for at least 3s while the page assembles behind it, then faded out
 - **Platform plan**: ingest → enrich → detect → respond → close the loop, and what to build in the first 90 days
 
 ## Stack

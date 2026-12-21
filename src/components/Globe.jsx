@@ -49,7 +49,7 @@ const LIGHTS = [
 export default function Globe({ actors, onPick }) {
   const wrap = useRef(null)
   const canvas = useRef(null)
-  const state = useRef({ rot: [72, -12, 0], drag: null, hover: null, paused: false, t: 0 })
+  const state = useRef({ rot: [72, -12, 0], init: false, drag: null, hover: null, paused: false, t: 0 })
   const [hover, setHover] = useState(null)
   const actorsRef = useRef(actors)
   actorsRef.current = actors
@@ -85,6 +85,15 @@ export default function Globe({ actors, onPick }) {
       const dt = Math.min(now - last, 50)
       last = now
       s.t += dt
+      if (!s.init) {
+        // open centred on whichever sunrise / sunset line is nearer the Americas, so day and night both show
+        const sl = subsolar(new Date())[0]
+        const wrap = (v) => ((v + 540) % 360) - 180
+        const lines = [wrap(sl - 90), wrap(sl + 90)]
+        const near = lines.reduce((p, c) => (Math.abs(wrap(c + 72)) < Math.abs(wrap(p + 72)) ? c : p))
+        s.rot[0] = -near
+        s.init = true
+      }
       if (!s.drag && !s.paused) s.rot[0] += SPEED * dt * 0.25
       proj.rotate(s.rot)
       const center = [-s.rot[0], -s.rot[1]]
@@ -102,14 +111,14 @@ export default function Globe({ actors, onPick }) {
 
       // ocean
       const og = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R)
-      og.addColorStop(0, '#132430')
-      og.addColorStop(1, '#05090d')
+      og.addColorStop(0, '#9fd3f2')
+      og.addColorStop(1, '#3f8fc4')
       ctx.fillStyle = og
       ctx.beginPath(); path({ type: 'Sphere' }); ctx.fill()
 
-      ctx.beginPath(); path(graticule); ctx.strokeStyle = 'rgba(244,236,230,0.06)'; ctx.lineWidth = 0.6; ctx.stroke()
-      ctx.beginPath(); path(land); ctx.fillStyle = '#6b6058'; ctx.fill()
-      ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 0.5; ctx.stroke()
+      ctx.beginPath(); path(graticule); ctx.strokeStyle = 'rgba(0,40,70,0.12)'; ctx.lineWidth = 0.6; ctx.stroke()
+      ctx.beginPath(); path(land); ctx.fillStyle = '#efe4d6'; ctx.fill()
+      ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(90,70,55,0.35)'; ctx.lineWidth = 0.5; ctx.stroke()
 
       // sunlight: warm glow around the subsolar point
       const sun = subsolar(new Date())
@@ -117,7 +126,7 @@ export default function Globe({ actors, onPick }) {
       if (geoDistance(sun, center) < Math.PI / 2) {
         const [sx, sy] = proj(sun)
         const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * 1.1)
-        sg.addColorStop(0, 'rgba(255,236,200,0.20)')
+        sg.addColorStop(0, 'rgba(255,250,225,0.35)')
         sg.addColorStop(1, 'rgba(255,236,200,0)')
         ctx.save(); ctx.beginPath(); path({ type: 'Sphere' }); ctx.clip()
         ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h); ctx.restore()
@@ -125,9 +134,9 @@ export default function Globe({ actors, onPick }) {
 
       // night: stacked circles around the anti-solar point give a soft twilight band
       const anti = [sun[0] + 180, -sun[1]]
-      for (const [r, a] of [[96, 0.1], [90, 0.2], [84, 0.18], [78, 0.16], [72, 0.14]]) {
+      for (const [r, a] of Array.from({ length: 13 }, (_, i) => [97 - i * 2, 0.15])) {
         ctx.beginPath(); path(geoCircle().center(anti).radius(r)())
-        ctx.fillStyle = `rgba(2,4,12,${a})`; ctx.fill()
+        ctx.fillStyle = `rgba(3,8,24,${a})`; ctx.fill()
       }
 
       // city lights on the night side
@@ -151,7 +160,30 @@ export default function Globe({ actors, onPick }) {
         ctx.strokeStyle = 'rgba(255,217,138,0.5)'; ctx.lineWidth = 1
         ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2); ctx.stroke()
       }
-      ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = 'rgba(244,236,230,0.18)'; ctx.lineWidth = 1; ctx.stroke()
+      // the terminator itself: where sunrise / sunset is happening right now
+      ctx.save()
+      ctx.setLineDash([7, 5])
+      ctx.beginPath(); path({ type: 'LineString', coordinates: geoCircle().center(anti).radius(90).precision(2)().coordinates[0] })
+      ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 2; ctx.stroke()
+      ctx.restore()
+
+      // labels in the middle of each hemisphere (when that side faces us)
+      const label = (ll, text, fg, bg) => {
+        if (geoDistance(ll, center) > Math.PI / 2 - 0.25) return
+        const [lx, ly] = proj(ll)
+        ctx.font = '500 12px "Hanken Grotesk", sans-serif'
+        const tw = ctx.measureText(text).width
+        ctx.fillStyle = bg
+        ctx.fillRect(lx - tw / 2 - 8, ly + 14, tw + 16, 22)
+        ctx.fillStyle = fg
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillText(text, lx, ly + 25)
+        ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'
+      }
+      label(sun, '☀  DAY', '#000', 'rgba(255,217,138,0.92)')
+      label(anti, '☾  NIGHT', '#f4ece6', 'rgba(0,0,0,0.75)')
+
+      ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = 'rgba(244,236,230,0.25)'; ctx.lineWidth = 1; ctx.stroke()
 
       const list = actorsRef.current
       const hov = s.hover
@@ -167,8 +199,12 @@ export default function Globe({ actors, onPick }) {
         const pts = Array.from({ length: 33 }, (_, i) => interp(i / 32))
         ctx.beginPath(); path({ type: 'LineString', coordinates: pts })
         const on = hov && hov.ip === a.ip
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)'
+        ctx.globalAlpha = on ? 0.9 : 0.4
+        ctx.lineWidth = on ? 3.4 : 2.2
+        ctx.stroke()
         ctx.strokeStyle = ANON[a.anonymizer].color
-        ctx.globalAlpha = on ? 0.95 : 0.35
+        ctx.globalAlpha = on ? 1 : 0.7
         ctx.lineWidth = on ? 1.8 : 0.9
         ctx.stroke()
       }
@@ -185,8 +221,13 @@ export default function Globe({ actors, onPick }) {
         ctx.globalAlpha = 0.2
         ctx.fillStyle = col
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
+        ctx.globalAlpha = 0.35
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 0.8
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke()
         ctx.globalAlpha = 1
-        ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 1
+        ctx.stroke()
         if (a.status === 'blocked') {
           const p = ((s.t / 1400 + (a.requests % 7) / 7) % 1)
           ctx.strokeStyle = '#d94218'

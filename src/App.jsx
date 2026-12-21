@@ -23,7 +23,7 @@ import { useLive } from './live.js'
 // would stop being a boot and become a tax. A full reload resets the module,
 // which is exactly when a boot splash is right.
 let bootedThisPageLoad = false
-const BOOT_HOLD_MS = 1500
+const BOOT_HOLD_MS = 3000
 const FADE_MS = 500
 
 export default function App() {
@@ -56,8 +56,8 @@ export default function App() {
     invRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  // Hold the splash for 1.5s even when the data is instant: the mark's reveal
-  // finishes around 1.3s, and the extra beat lets it settle before the lift.
+  // Hold the splash for 3s even when the data is instant: the mark's reveal
+  // finishes around 2.4s, and the extra beat lets it settle before the lift.
   // The dashboard renders behind the opaque splash as soon as data arrives, so
   // the hold is spent loading, not waiting.
   const [bootHold, setBootHold] = useState(!bootedThisPageLoad)

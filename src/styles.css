@@ -331,11 +331,11 @@ th .help-btn { width: 15px; height: 15px; font-size: 9.5px; margin-left: 5px; }
 .splash.leaving { opacity: 0; pointer-events: none; }
 .splash-art { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .splash-mark { width: min(64vw, 440px); overflow: visible; margin-bottom: -40px; }
-.splash-arch { animation: spArch 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-origin: 15px 30px; }
-.splash-tower { animation: spTower 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-origin: 41px 30px; }
-.splash-window { fill: #000; animation: spLight 0.45s ease-out both; }
-.splash-beam { opacity: 0; transform-origin: 41px 9px; animation: spBeam 1.6s ease-in-out both; }
-.splash-word { font-size: clamp(28px, 4vw, 44px); font-weight: 400; letter-spacing: -0.02em; color: var(--off); animation: spUp 0.5s ease-out both; }
+.splash-arch { animation: spArch 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-origin: 15px 30px; }
+.splash-tower { animation: spTower 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-origin: 41px 30px; }
+.splash-window { fill: #000; animation: spLight 0.6s ease-out both; }
+.splash-beam { opacity: 0; transform-origin: 41px 9px; animation: spBeam 1.8s ease-in-out both; }
+.splash-word { font-size: clamp(28px, 4vw, 44px); font-weight: 400; letter-spacing: -0.02em; color: var(--off); animation: spUp 0.7s ease-out both; }
 .splash-sub { margin-top: -10px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brown-400); animation: spUp 0.5s ease-out both; }
 @keyframes spArch { from { opacity: 0; transform: scaleY(0.2); } }
 @keyframes spTower { from { opacity: 0; transform: scaleY(0); } }

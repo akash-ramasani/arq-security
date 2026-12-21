@@ -1,6 +1,6 @@
 // The boot splash: the page's first frame, once per page load.
 //
-// The Watchtower mark on black, held for 1.5 seconds while the page assembles
+// The Watchtower mark on black, held for 3 seconds while the page assembles
 // behind it. The mark builds in four beats on a compressed stagger (arch, tower,
 // the light switching on with its beam, then the wordmark), so the whole thing
 // lands inside the hold. The nav carries the same mark, so the fade reads as the
@@ -11,7 +11,7 @@
 // this opaque overlay as soon as the telemetry arrives, so the globe, charts and
 // first API calls all happen during the hold, and `leaving` fades the splash out
 // over a page that is already finished.
-export const REVEAL = [0.05, 0.3, 0.55, 0.8]
+export const REVEAL = [0.1, 0.6, 1.1, 1.7]
 
 export default function Splash({ leaving = false }) {
   return (
