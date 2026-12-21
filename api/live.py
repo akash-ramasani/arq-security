@@ -17,4 +17,5 @@ def _live(q):
 
 
 # Deterministic per second, so one cached response serves every viewer.
-handler = make_handler(_live, cache="public, s-maxage=60")
+class handler(make_handler(_live, cache="public, s-maxage=60")):
+    pass

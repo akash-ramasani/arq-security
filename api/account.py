@@ -6,4 +6,5 @@ sys.path.insert(0, os.path.dirname(__file__))
 import _engine  # noqa: E402
 from _http import make_handler  # noqa: E402
 
-handler = make_handler(lambda q: _engine.account(q.get("id", "")) if q.get("id") else {"error": "pass ?id=<account>"})
+class handler(make_handler(lambda q: _engine.account(q.get("id", "")) if q.get("id") else {"error": "pass ?id=<account>"})):
+    pass
