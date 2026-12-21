@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { ANON, fmt, flag, pct } from '../format.js'
+import { Help } from './Help.jsx'
+import { H } from '../help.js'
 
 const TYPES = ['vpn', 'proxy', 'hosting', 'tor']
 const BLOCK_BG = { vpn: '#5db3e8', proxy: '#f0ff9c', hosting: '#ebe1d9', tor: '#f35a27' }
@@ -24,7 +26,7 @@ export default function Anonymizers({ rows, actors, onPick }) {
 
   return (
     <section className="section light" id="anonymizers">
-      <p className="eyebrow">VPNs, proxies, datacenters and Tor</p>
+      <p className="eyebrow">VPNs, proxies, datacenters and Tor<Help text={H.vpnPolicy} align="start" /></p>
       <div className="split">
         <h2 className="h2">Who hides behind a VPN.</h2>
         <p className="lede">
@@ -32,6 +34,7 @@ export default function Anonymizers({ rows, actors, onPick }) {
           movement behind step-up auth. Here is who used one, where they exit, where they really are, and how much they asked for.
         </p>
       </div>
+      <p className="eyebrow" style={{ marginBottom: 12 }}>By anonymizer type<Help text={H.anonBlocks} align="start" /></p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 64 }} className="anon-blocks">
         {totals.map((x) => (
           <div key={x.t} style={{ background: BLOCK_BG[x.t], color: '#000', padding: '28px 24px 30px', minHeight: 210, display: 'flex', flexDirection: 'column' }}>
@@ -46,7 +49,7 @@ export default function Anonymizers({ rows, actors, onPick }) {
         <table className="table">
           <thead>
             <tr>
-              <th>Type</th><th>Provider / pool</th><th>Inferred origin → exit</th>
+              <th>Type<Help text={H.exitType} align="start" /></th><th>Provider / pool<Help text={H.anonTable} align="start" /></th><th>Inferred origin → exit<Help text={H.inferred} align="start" /></th>
               <th className="num">IPs</th><th className="num">Accounts</th><th className="num">Requests</th><th className="num">Blocked IPs</th>
             </tr>
           </thead>

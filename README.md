@@ -12,6 +12,7 @@ A concept internal security platform for a cross-border consumer fintech, built 
 - **Endpoints**: what attackers go after (login, OTP, card verify, transfers, secret paths) and the decision mix on each
 - **Time to block**: seconds from an attacker's first malicious request to the edge 403, per rule and per IP
 - **Single-IP investigation**: geolocation, ASN, anonymizer, risk signals, endpoints tried, per-minute activity, the full request log and the first-request → detect → block timeline
+- **Built-in explanations**: a dismissible "How this page works" guide, plus "?" tips on every metric, column and section saying what it means and how it's computed (copy lives in `src/help.js`)
 - **Platform plan**: ingest → enrich → detect → respond → close the loop, and what to build in the first 90 days
 
 ## Stack

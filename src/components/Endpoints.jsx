@@ -1,4 +1,6 @@
 import { DECISION, fmt, pct } from '../format.js'
+import { Help } from './Help.jsx'
+import { H } from '../help.js'
 
 export default function Endpoints({ rows }) {
   const top = rows.slice(0, 16)
@@ -19,8 +21,8 @@ export default function Endpoints({ rows }) {
         <table className="table">
           <thead>
             <tr>
-              <th>Endpoint</th><th style={{ width: '32%' }}>Decision mix</th>
-              <th className="num">Requests</th><th className="num">Unique IPs</th><th className="num">Anonymized</th><th className="num">Blocked</th>
+              <th>Endpoint<Help text={H.sensitive} align="start" /></th><th style={{ width: '32%' }}>Decision mix<Help text={H.mix} align="start" /></th>
+              <th className="num">Requests</th><th className="num">Unique IPs</th><th className="num">Anonymized<Help text={H.anonymized} align="end" /></th><th className="num">Blocked</th>
             </tr>
           </thead>
           <tbody>

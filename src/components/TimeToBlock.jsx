@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { fmt, secs } from '../format.js'
+import { Help } from './Help.jsx'
+import { H } from '../help.js'
 
 const STAGE = { waf: 'WAF', intel: 'Threat intel', rate: 'Stream rate', geo: 'Geo / session' }
 
@@ -11,7 +13,7 @@ export default function TimeToBlock({ data, onPick }) {
 
   return (
     <section className="section blue" id="ttb">
-      <p className="eyebrow">Detection → response</p>
+      <p className="eyebrow">Detection → response<Help text={H.ttb} align="start" /></p>
       <div className="split">
         <h2 className="h2">Seconds from first probe to block.</h2>
         <p className="lede">
@@ -23,7 +25,7 @@ export default function TimeToBlock({ data, onPick }) {
       <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: 56, alignItems: 'end', marginBottom: 80 }} className="ttb-top">
         <div>
           <div className="ttb-big">{secs(data.kpis.median_ttb_s)}</div>
-          <div style={{ marginTop: 14, fontSize: 15, opacity: 0.8 }}>median across {blocked.length} blocked IPs<br />p95 {secs(data.kpis.p95_ttb_s)}</div>
+          <div style={{ marginTop: 14, fontSize: 15, opacity: 0.8 }}>median across {blocked.length} blocked IPs<Help text={H.histogram} align="start" /><br />p95 {secs(data.kpis.p95_ttb_s)}</div>
         </div>
         <div className="chart-wrap">
           <svg viewBox="0 0 900 260" width="100%" role="img" aria-label="Histogram of seconds to block" onMouseLeave={() => setHover(null)}>
@@ -49,8 +51,8 @@ export default function TimeToBlock({ data, onPick }) {
         <table className="table">
           <thead>
             <tr>
-              <th>Rule</th><th>Logic</th><th>Stage</th><th className="num">IPs blocked</th>
-              <th className="num">Median detect</th><th className="num">Median block</th><th className="num">Requests absorbed</th>
+              <th>Rule</th><th>Logic</th><th>Stage<Help text={H.stage} align="start" /></th><th className="num">IPs blocked</th>
+              <th className="num">Median detect<Help text={H.detect} align="end" /></th><th className="num">Median block<Help text={H.block} align="end" /></th><th className="num">Requests absorbed<Help text={H.absorbed} align="end" /></th>
             </tr>
           </thead>
           <tbody>
@@ -69,7 +71,7 @@ export default function TimeToBlock({ data, onPick }) {
         </table>
       </div>
 
-      <h3 style={{ fontWeight: 300, fontSize: 32, letterSpacing: '-.02em', margin: '80px 0 20px' }}>Slowest blocks: where the next rule should go.</h3>
+      <h3 style={{ fontWeight: 300, fontSize: 32, letterSpacing: '-.02em', margin: '80px 0 20px' }}>Slowest blocks: where the next rule should go.<Help text={H.slowest} align="start" /></h3>
       <div className="table-scroll">
         <table className="table">
           <thead>

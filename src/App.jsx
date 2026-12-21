@@ -11,6 +11,7 @@ import TimeToBlock from './components/TimeToBlock.jsx'
 import Investigator from './components/Investigator.jsx'
 import LiveTail from './components/LiveTail.jsx'
 import Platform from './components/Platform.jsx'
+import { Guide } from './components/Help.jsx'
 
 export default function App() {
   const [data, setData] = useState(null)
@@ -40,6 +41,15 @@ export default function App() {
       <Nav />
       <Hero data={data} />
       <section className="section light" id="overview">
+        <Guide
+          id="home"
+          title="How this page works"
+          steps={[
+            { title: 'Logs come in', body: 'A seeded Python service fabricates 24 hours of edge logs for a fintech API: customers, VPN travellers and attackers. Nothing here is real.' },
+            { title: 'Every IP is enriched and scored', body: 'Geolocation, ASN, VPN / proxy / Tor detection and an inferred real origin, then detection rules decide: allow, challenge or block.' },
+            { title: 'Explore and investigate', body: 'Scroll for traffic, the globe, anonymizers, endpoints and time to block. Click any dot, row or log line, or type an IP, to see everything it did.' },
+          ]}
+        />
         <p className="eyebrow">Last 24 hours · all edges</p>
         <div className="split">
           <h2 className="h2">Every request, accounted for.</h2>

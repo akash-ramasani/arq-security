@@ -275,3 +275,40 @@ th.num { text-align: right; }
 .mini-stats .k { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--taupe); }
 .mini-stats .v { font-size: 24px; font-weight: 300; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .mini-stats { grid-template-columns: 1fr 1fr; } }
+
+/* "?" help tips */
+.help { display: inline-flex; vertical-align: middle; text-transform: none; letter-spacing: 0; }
+.help-btn {
+  margin-left: 7px; width: 17px; height: 17px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid currentColor; background: transparent; color: inherit; opacity: 0.55;
+  font-family: var(--sans); font-size: 10.5px; font-weight: 500; line-height: 1; cursor: help;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.help-btn:hover, .help-btn:focus-visible, .help-btn[aria-expanded='true'] { opacity: 1; outline: none; background: #000; color: var(--off); border-color: #000; }
+:is(.dark, .blue, .green, .nav) .help-btn:hover, :is(.dark, .blue, .green) .help-btn:focus-visible, :is(.dark, .blue, .green) .help-btn[aria-expanded='true'] { background: var(--off); color: #000; border-color: var(--off); }
+.help-tip {
+  position: fixed; z-index: 60; pointer-events: none;
+  width: 280px; max-width: calc(100vw - 16px);
+  background: #000; color: var(--off); border: 1px solid rgba(244, 236, 230, 0.22);
+  padding: 11px 13px; font-family: var(--sans); font-size: 13px; line-height: 1.5;
+  font-weight: 400; letter-spacing: 0; text-transform: none; text-align: left;
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.6);
+  animation: tipIn 0.14s ease-out;
+}
+@keyframes tipIn { from { opacity: 0; transform: translateY(3px); } }
+th .help-btn { width: 15px; height: 15px; font-size: 9.5px; margin-left: 5px; }
+
+/* "How does this page work?" guide */
+.guide-open { background: none; border: 0; padding: 0; margin: 0 0 28px; color: var(--taupe); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.guide-open:hover { color: #000; }
+.guide { border: 1px solid #000; background: var(--off-2); padding: 22px 24px 24px; margin-bottom: 56px; animation: slide 0.3s ease-out; }
+.guide-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.guide-head p { margin: 0; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; }
+.guide-head button { background: none; border: 0; color: var(--taupe); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.guide ol { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.guide li { display: flex; gap: 14px; }
+.guide-n { flex: none; width: 26px; height: 26px; background: #000; color: var(--off); display: grid; place-items: center; font-size: 13px; }
+.guide b { font-weight: 500; font-size: 16px; }
+.guide li p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--brown-700); }
+@media (max-width: 760px) { .guide ol { grid-template-columns: 1fr; } }

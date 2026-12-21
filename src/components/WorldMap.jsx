@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { ANON, fmt, flag } from '../format.js'
 import Globe from './Globe.jsx'
+import { Help } from './Help.jsx'
+import { H } from '../help.js'
 
 export default function WorldMap({ actors, onPick }) {
   const [filter, setFilter] = useState('all')
@@ -17,7 +19,7 @@ export default function WorldMap({ actors, onPick }) {
 
   return (
     <section className="section dark" id="map">
-      <p className="eyebrow">Geolocation · exit node vs inferred origin</p>
+      <p className="eyebrow">Geolocation · exit node vs inferred origin<Help text={H.globe} align="start" /><Help text={H.origin} align="start" label="How is origin inferred?" /></p>
       <div className="split">
         <h2 className="h2">Where requests really come from.</h2>
         <p className="lede">
@@ -36,7 +38,7 @@ export default function WorldMap({ actors, onPick }) {
             ))}
           </div>
           <div>
-            <h4>Exit type</h4>
+            <h4>Exit type<Help text={H.exitType} align="start" /></h4>
             <div className="legend" style={{ flexDirection: 'column', gap: 8 }}>
               {Object.entries(ANON).map(([k, v]) => (
                 <span key={k}><i style={{ background: v.color }} />{v.label} · {shown.filter((a) => a.anonymizer === k).length} IPs</span>

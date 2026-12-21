@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { DECISION, fmt, hm } from '../format.js'
+import { Help } from './Help.jsx'
+import { H as HELP } from '../help.js'
 
 const W = 1200, H = 300, PAD = { l: 44, r: 8, t: 8, b: 28 }
 const KEYS = ['allow', 'challenge', 'block']
@@ -18,7 +20,8 @@ export default function Timeline({ timeline }) {
         {KEYS.map((k) => (
           <span key={k}><i style={{ background: DECISION[k].color }} />{DECISION[k].label}</span>
         ))}
-        <span style={{ marginLeft: 'auto', color: 'var(--taupe)' }}>Requests per 15 minutes · UTC</span>
+        <span><Help text={HELP.decisions} align="start" /></span>
+        <span style={{ marginLeft: 'auto', color: 'var(--taupe)' }}>Requests per 15 minutes · UTC<Help text={HELP.timeline} align="end" /></span>
       </div>
       <div className="chart-wrap">
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Requests over 24 hours by decision" onMouseLeave={() => setHover(null)}>

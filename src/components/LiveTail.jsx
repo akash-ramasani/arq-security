@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ANON, DECISION, clock, flag } from '../format.js'
+import { Help } from './Help.jsx'
+import { H } from '../help.js'
 
 // Replays the last 160 log lines as if they were arriving now.
 export default function LiveTail({ tail, onPick }) {
@@ -12,7 +14,7 @@ export default function LiveTail({ tail, onPick }) {
 
   return (
     <section className="section dark" id="tail">
-      <p className="eyebrow"><span className="live-dot" />Edge log · replay</p>
+      <p className="eyebrow"><span className="live-dot" />Edge log · replay<Help text={H.tail} align="start" /></p>
       <div className="split">
         <h2 className="h2">The raw feed.</h2>
         <p className="lede">Normalized from WAF, API gateway and auth logs into one schema. Click any line to investigate the IP.</p>

@@ -1,3 +1,6 @@
+import { Help } from './Help.jsx'
+import { H } from '../help.js'
+
 const STAGES = [
   { n: '01', h: 'Ingest', bg: '#000', fg: '#f4ece6', p: 'Pull and normalize logs into one event schema.', li: ['cloudflare-logpush', 'api-gateway access logs', 'okta system log', 'aws cloudtrail · guardduty'] },
   { n: '02', h: 'Enrich', bg: '#5db3e8', fg: '#000', p: 'Attach geolocation, ASN, anonymizer and account context to every IP.', li: ['geoip + asn lookup', 'vpn / proxy / tor lists', 'origin inference', 'account ↔ device graph'] },
@@ -22,7 +25,7 @@ const MANUAL = [
 export default function Platform() {
   return (
     <section className="section light" id="platform">
-      <p className="eyebrow">The platform behind this page</p>
+      <p className="eyebrow">The platform behind this page<Help text={H.pipeline} align="start" /></p>
       <div className="split">
         <h2 className="h2">Built from the ground up.</h2>
         <p className="lede">

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ANON, DECISION, clock, flag, fmt, getJSON, hm, secs } from '../format.js'
+import { Help } from './Help.jsx'
+import { H } from '../help.js'
 
 export default function Investigator({ ip, setIp, actors, source }) {
   const [input, setInput] = useState(ip)
@@ -37,7 +39,7 @@ export default function Investigator({ ip, setIp, actors, source }) {
 
   return (
     <section className="section light" id="investigate">
-      <p className="eyebrow">Investigate · single IP</p>
+      <p className="eyebrow">Investigate · single IP<Help text={H.investigate} align="start" /></p>
       <div className="split">
         <h2 className="h2">Everything one IP did today.</h2>
         <p className="lede">
@@ -78,25 +80,25 @@ function Detail({ d }) {
         <span className="ip">{d.ip}</span>
         <span className={`status ${d.status}`}>{d.status}</span>
         <span style={{ fontSize: 18 }}>{d.label}</span>
-        <span style={{ marginLeft: 'auto', fontSize: 15 }}>Risk <b style={{ fontSize: 28, fontWeight: 300 }}>{d.risk}</b>/100</span>
+        <span style={{ marginLeft: 'auto', fontSize: 15 }}><Help text={H.risk} align="end" /> Risk <b style={{ fontSize: 28, fontWeight: 300 }}>{d.risk}</b>/100</span>
       </div>
       {!d.known && <p style={{ margin: '-14px 0 22px', color: 'var(--taupe)', fontSize: 14 }}>Not in today's slice: synthetic profile generated from the address.</p>}
 
       <div className="cards grid-4" style={{ display: 'grid' }}>
         <div className="card">
-          <h5>Geolocation (exit)</h5>
+          <h5>Geolocation (exit)<Help text={H.exitGeo} align="start" /></h5>
           <div className="big">{flag(d.exit.country)} {d.exit.city}</div>
           <div className="sub">{d.exit.name} · {d.exit.lat.toFixed(2)}, {d.exit.lon.toFixed(2)}</div>
         </div>
         <div className="card">
-          <h5>Inferred origin</h5>
+          <h5>Inferred origin<Help text={H.inferred} align="start" /></h5>
           <div className="big">{flag(d.origin.country)} {d.origin.name}</div>
           <div className="sub">
             {Math.round(d.origin.confidence * 100)}% confidence{d.origin_to_exit_km ? ` · ${fmt(d.origin_to_exit_km)} km from exit` : ''}
           </div>
         </div>
         <div className="card">
-          <h5>Network</h5>
+          <h5>Network<Help text={H.network} align="start" /></h5>
           <div className="big"><span className="tag" style={{ background: ANON[d.anonymizer].color, fontSize: 14, verticalAlign: 6 }}>{ANON[d.anonymizer].label}</span> {d.asn}</div>
           <div className="sub">{d.org} · {d.provider}</div>
         </div>
@@ -109,12 +111,12 @@ function Detail({ d }) {
 
       <div className="grid-2">
         <div>
-          <h5 className="card-h">Time to block</h5>
+          <h5 className="card-h">Time to block<Help text={H.ttbIp} align="start" /></h5>
           {d.response_timeline.length ? <BlockTrack d={d} /> : <NotBlocked d={d} />}
           {d.per_minute.length > 0 && <Activity rows={d.per_minute} />}
         </div>
         <div>
-          <h5 className="card-h">Signals</h5>
+          <h5 className="card-h">Signals<Help text={H.signals} align="start" /></h5>
           <ul className="signals">
             {d.signals.map((s) => (
               <li key={s.k}>
@@ -123,7 +125,7 @@ function Detail({ d }) {
               </li>
             ))}
           </ul>
-          <h5 className="card-h" style={{ marginTop: 30 }}>Endpoints tried</h5>
+          <h5 className="card-h" style={{ marginTop: 30 }}>Endpoints tried<Help text={H.endpointsTried} align="start" /></h5>
           {pathList.map((p) => (
             <div key={p.k} style={{ display: 'grid', gridTemplateColumns: '1fr 70px', gap: 12, fontSize: 13, padding: '6px 0' }}>
               <div>
@@ -193,7 +195,7 @@ function NotBlocked({ d }) {
   const stats = [
     ['First seen', d.first_seen ? clock(d.first_seen) : '—'],
     ['Last seen', d.last_seen ? clock(d.last_seen) : '—'],
-    ['Sessions', sessions],
+    [<>Sessions<Help text={H.sessions} align="start" /></>, sessions],
     ['Challenged', challenged],
   ]
   return (
@@ -208,8 +210,8 @@ function NotBlocked({ d }) {
           : 'Its sessions look like a normal customer: home-country network, no auth failures, ordinary endpoints.'}
       </p>
       <div className="mini-stats">
-        {stats.map(([k, v]) => (
-          <div key={k}>
+        {stats.map(([k, v], i) => (
+          <div key={i}>
             <div className="k">{k}</div>
             <div className="v">{v}</div>
           </div>
