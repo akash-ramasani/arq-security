@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ANON, DECISION, clock, flag, fmt, getJSON, secs } from '../format.js'
+import { ANON, DECISION, clock, flag, fmt, getJSON, hm, secs } from '../format.js'
 
 export default function Investigator({ ip, setIp, actors, source }) {
   const [input, setInput] = useState(ip)
@@ -110,10 +110,8 @@ function Detail({ d }) {
       <div className="grid-2">
         <div>
           <h5 className="card-h">Time to block</h5>
-          {d.response_timeline.length ? <BlockTrack d={d} /> : (
-            <p style={{ fontSize: 15 }}>No rule fired. {d.status === 'challenged' ? 'Money movement was stepped up to re-authentication because of the anonymizer.' : 'Traffic looked like a normal customer session.'}</p>
-          )}
-          {d.per_minute.length > 0 && <PerMinute rows={d.per_minute} />}
+          {d.response_timeline.length ? <BlockTrack d={d} /> : <NotBlocked d={d} />}
+          {d.per_minute.length > 0 && <Activity rows={d.per_minute} />}
         </div>
         <div>
           <h5 className="card-h">Signals</h5>
@@ -186,25 +184,79 @@ function BlockTrack({ d }) {
   )
 }
 
-function PerMinute({ rows }) {
-  const W = 600, H = 110
-  const max = Math.max(...rows.map((r) => r.allow + r.challenge + r.block))
-  const t0 = rows[0].t, t1 = rows[rows.length - 1].t + 60
-  const x = (t) => ((t - t0) / (t1 - t0)) * W
-  const bw = Math.max(2, (W / ((t1 - t0) / 60)) - 1)
+function NotBlocked({ d }) {
+  const log = d.requests_log
+  const challenged = log.filter((q) => q.decision === 'challenge').length
+  // a new session starts after 30 minutes of silence
+  let sessions = log.length ? 1 : 0
+  for (let i = 1; i < log.length; i++) if (log[i].t - log[i - 1].t > 1800) sessions++
+  const stats = [
+    ['First seen', d.first_seen ? clock(d.first_seen) : '—'],
+    ['Last seen', d.last_seen ? clock(d.last_seen) : '—'],
+    ['Sessions', sessions],
+    ['Challenged', challenged],
+  ]
   return (
-    <div style={{ marginTop: 34 }}>
-      <h5 className="card-h">Requests per minute · {clock(t0)}–{clock(t1)} UTC</h5>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Requests per minute for this IP">
-        {rows.map((r) => {
+    <div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
+        <span className="ttb-big" style={{ fontSize: 72 }}>Not blocked</span>
+      </div>
+      <p style={{ fontSize: 15, margin: '14px 0 0', maxWidth: '52ch' }}>
+        No detection rule fired for this IP.{' '}
+        {challenged
+          ? `Because it arrives through ${d.anonymizer === 'none' ? 'an unusual network' : `a ${d.anonymizer.toUpperCase()}`}, ${challenged} money-movement request${challenged > 1 ? 's were' : ' was'} stepped up to re-authentication instead of blocked.`
+          : 'Its sessions look like a normal customer: home-country network, no auth failures, ordinary endpoints.'}
+      </p>
+      <div className="mini-stats">
+        {stats.map(([k, v]) => (
+          <div key={k}>
+            <div className="k">{k}</div>
+            <div className="v">{v}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const STEPS = [60, 300, 900, 1800, 3600]
+
+function Activity({ rows }) {
+  const W = 600, H = 150, B = 22
+  const span = rows[rows.length - 1].t + 60 - rows[0].t
+  const step = STEPS.find((s) => span / s <= 60) || 3600
+  const t0 = Math.floor(rows[0].t / step) * step
+  const n = Math.max(1, Math.ceil((rows[rows.length - 1].t + 60 - t0) / step))
+  const buckets = Array.from({ length: n }, (_, i) => ({ t: t0 + i * step, allow: 0, challenge: 0, block: 0 }))
+  for (const r of rows) {
+    const b = buckets[Math.min(n - 1, Math.floor((r.t - t0) / step))]
+    b.allow += r.allow; b.challenge += r.challenge; b.block += r.block
+  }
+  const max = Math.max(1, ...buckets.map((b) => b.allow + b.challenge + b.block))
+  const bw = W / n
+  const label = step < 3600 ? `${step / 60}-minute` : 'hourly'
+  const ticks = [0, Math.floor(n / 2), n - 1]
+  return (
+    <div style={{ marginTop: 40 }}>
+      <h5 className="card-h">Requests · {label} buckets · UTC</h5>
+      <svg viewBox={`0 0 ${W} ${H + B}`} width="100%" role="img" aria-label="Requests over time for this IP">
+        <line x1="0" x2={W} y1={H} y2={H} stroke="rgba(0,0,0,0.25)" />
+        <text x={W} y={10} textAnchor="end" fontSize="11" fill="#776d65">max {max}/{label.replace('-minute', 'm').replace('hourly', 'h')}</text>
+        {buckets.map((b, i) => {
           let acc = 0
           return ['allow', 'challenge', 'block'].map((k) => {
-            const h = (r[k] / max) * (H - 4)
+            if (!b[k]) return null
+            const h = (b[k] / max) * (H - 18)
             const y = H - acc - h
             acc += h
-            return r[k] ? <rect key={r.t + k} x={x(r.t)} y={y} width={bw} height={h} fill={DECISION[k].color} /> : null
+            return <rect key={i + k} x={i * bw + 1} y={y} width={Math.max(bw - 2, 1.5)} height={h} fill={DECISION[k].color}><title>{`${hm(b.t)} · ${b[k]} ${k}`}</title></rect>
           })
         })}
+        {ticks.map((i, j) => (
+          <text key={j} x={i * bw + (j === 2 ? bw : 0)} y={H + 16} fontSize="11" fill="#776d65" textAnchor={j === 0 ? 'start' : j === 2 ? 'end' : 'middle'}>
+            {hm(buckets[i].t + (j === 2 ? step : 0))}
+          </text>
+        ))}
       </svg>
     </div>
   )
