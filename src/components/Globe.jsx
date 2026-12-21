@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { geoOrthographic, geoPath, geoGraticule10, geoDistance, geoInterpolate } from 'd3-geo'
+import { geoOrthographic, geoPath, geoGraticule10, geoDistance, geoInterpolate, geoCircle } from 'd3-geo'
 import { feature, mesh } from 'topojson-client'
 import world from 'world-atlas/countries-110m.json'
 import { ANON, fmt, flag } from '../format.js'
@@ -8,6 +8,40 @@ const land = feature(world, world.objects.countries)
 const borders = mesh(world, world.objects.countries, (a, b) => a !== b)
 const graticule = geoGraticule10()
 const SPEED = 0.06 // degrees per frame-ish (scaled by dt)
+
+// Where the sun is overhead right now (declination + equation of time; good to ~1°).
+export function subsolar(date = new Date()) {
+  const start = Date.UTC(date.getUTCFullYear(), 0, 0)
+  const N = (date - start) / 864e5
+  const decl = -23.44 * Math.cos(((2 * Math.PI) / 365) * (N + 10))
+  const B = (2 * Math.PI * (N - 81)) / 364
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B) // minutes
+  const utcH = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600
+  let lon = -15 * (utcH - 12 + eot / 60)
+  lon = ((lon + 540) % 360) - 180
+  return [lon, decl]
+}
+
+export const localTime = (lon) => {
+  const d = new Date(Date.now() + (lon / 15) * 3600e3)
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} solar`
+}
+
+export const isDay = (ll, sun) => geoDistance(ll, sun) < Math.PI / 2
+
+// Night-side city lights (approximate metro coordinates).
+const LIGHTS = [
+  [-99.13, 19.43], [-103.35, 20.67], [-100.31, 25.68], [-58.38, -34.6], [-64.18, -31.42], [-74.07, 4.71], [-75.58, 6.24],
+  [-46.63, -23.55], [-43.17, -22.91], [-47.88, -15.79], [-77.04, -12.05], [-70.67, -33.45], [-79.52, 8.98], [-66.9, 10.48],
+  [-80.19, 25.76], [-74.0, 40.71], [-87.63, 41.88], [-118.24, 34.05], [-122.42, 37.77], [-95.37, 29.76], [-96.8, 32.78],
+  [-77.04, 38.9], [-84.39, 33.75], [-79.38, 43.65], [-73.57, 45.5], [-123.12, 49.28], [-0.13, 51.51], [2.35, 48.86],
+  [-3.7, 40.42], [2.17, 41.39], [4.9, 52.37], [8.68, 50.11], [13.4, 52.52], [12.5, 41.9], [9.19, 45.46], [16.37, 48.21],
+  [21.01, 52.23], [26.1, 44.43], [28.98, 41.01], [37.62, 55.76], [30.32, 59.93], [31.24, 30.04], [3.38, 6.52],
+  [36.82, -1.29], [28.05, -26.2], [18.42, -33.92], [55.27, 25.2], [51.39, 35.69], [46.68, 24.71], [72.88, 19.08],
+  [77.21, 28.61], [77.59, 12.97], [88.36, 22.57], [90.41, 23.81], [100.5, 13.75], [105.85, 21.03], [106.66, 10.76],
+  [103.82, 1.35], [106.85, -6.21], [114.17, 22.32], [121.47, 31.23], [116.4, 39.9], [113.26, 23.13], [126.98, 37.57],
+  [139.69, 35.69], [135.5, 34.69], [121.0, 14.6], [151.21, -33.87], [144.96, -37.81], [174.76, -36.85], [-157.86, 21.31],
+]
 
 // A spinning, draggable orthographic globe on canvas. Dots sit at the exit node;
 // anonymized IPs get an animated great-circle arc back to their inferred origin.
@@ -67,14 +101,55 @@ export default function Globe({ actors, onPick }) {
 
       // ocean
       const og = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R)
-      og.addColorStop(0, '#16120f')
-      og.addColorStop(1, '#070606')
+      og.addColorStop(0, '#132430')
+      og.addColorStop(1, '#05090d')
       ctx.fillStyle = og
       ctx.beginPath(); path({ type: 'Sphere' }); ctx.fill()
 
-      ctx.beginPath(); path(graticule); ctx.strokeStyle = 'rgba(244,236,230,0.05)'; ctx.lineWidth = 0.6; ctx.stroke()
-      ctx.beginPath(); path(land); ctx.fillStyle = '#3b342f'; ctx.fill()
-      ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.5; ctx.stroke()
+      ctx.beginPath(); path(graticule); ctx.strokeStyle = 'rgba(244,236,230,0.06)'; ctx.lineWidth = 0.6; ctx.stroke()
+      ctx.beginPath(); path(land); ctx.fillStyle = '#6b6058'; ctx.fill()
+      ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 0.5; ctx.stroke()
+
+      // sunlight: warm glow around the subsolar point
+      const sun = subsolar(new Date())
+      s.sun = sun
+      if (geoDistance(sun, center) < Math.PI / 2) {
+        const [sx, sy] = proj(sun)
+        const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * 1.1)
+        sg.addColorStop(0, 'rgba(255,236,200,0.20)')
+        sg.addColorStop(1, 'rgba(255,236,200,0)')
+        ctx.save(); ctx.beginPath(); path({ type: 'Sphere' }); ctx.clip()
+        ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h); ctx.restore()
+      }
+
+      // night: stacked circles around the anti-solar point give a soft twilight band
+      const anti = [sun[0] + 180, -sun[1]]
+      for (const [r, a] of [[96, 0.1], [90, 0.2], [84, 0.18], [78, 0.16], [72, 0.14]]) {
+        ctx.beginPath(); path(geoCircle().center(anti).radius(r)())
+        ctx.fillStyle = `rgba(2,4,12,${a})`; ctx.fill()
+      }
+
+      // city lights on the night side
+      for (const ll of LIGHTS) {
+        if (geoDistance(ll, center) > Math.PI / 2 - 0.02) continue
+        const dark = geoDistance(ll, anti)
+        if (dark > (78 * Math.PI) / 180) continue
+        const [x, y] = proj(ll)
+        const lg = ctx.createRadialGradient(x, y, 0, x, y, 6)
+        lg.addColorStop(0, 'rgba(255,214,140,0.85)')
+        lg.addColorStop(1, 'rgba(255,214,140,0)')
+        ctx.fillStyle = lg
+        ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill()
+      }
+
+      // sun marker
+      if (geoDistance(sun, center) < Math.PI / 2 - 0.02) {
+        const [sx, sy] = proj(sun)
+        ctx.fillStyle = '#ffd98a'
+        ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = 'rgba(255,217,138,0.5)'; ctx.lineWidth = 1
+        ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2); ctx.stroke()
+      }
       ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = 'rgba(244,236,230,0.18)'; ctx.lineWidth = 1; ctx.stroke()
 
       const list = actorsRef.current
@@ -192,14 +267,15 @@ export default function Globe({ actors, onPick }) {
         onPointerUp={onUp}
         onPointerLeave={onLeave}
       />
-      <p className="globe-hint">Drag to turn · hover to pause · click a dot to investigate</p>
+      <p className="globe-hint">Live day / night · drag to turn · hover to pause · click a dot to investigate</p>
       {hover && (
         <div className="tip" style={{ left: hover.x, top: hover.y }}>
           <b className="mono">{hover.ip}</b> · {hover.label}<br />
           Exit: {flag(hover.exit.country)} {hover.exit.city}, {hover.exit.name}<br />
           {hover.anonymizer !== 'none' && <>Origin: {flag(hover.origin.country)} {hover.origin.name} ({Math.round(hover.origin.confidence * 100)}% conf.)<br /></>}
           {ANON[hover.anonymizer].label} · {hover.provider}<br />
-          {fmt(hover.requests)} requests · {hover.status}
+          {fmt(hover.requests)} requests · {hover.status}<br />
+          Right now at exit: {isDay([hover.exit.lon, hover.exit.lat], subsolar()) ? '☀ day' : '☾ night'} · {localTime(hover.exit.lon)}
         </div>
       )}
     </div>

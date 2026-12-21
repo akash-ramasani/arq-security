@@ -312,3 +312,15 @@ th .help-btn { width: 15px; height: 15px; font-size: 9.5px; margin-left: 5px; }
 .guide b { font-weight: 500; font-size: 16px; }
 .guide li p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--brown-700); }
 @media (max-width: 760px) { .guide ol { grid-template-columns: 1fr; } }
+
+/* geo analysis */
+.h3 { font-weight: 300; font-size: clamp(32px, 3.6vw, 52px); letter-spacing: -0.03em; line-height: 1.02; margin: 0 0 18px; max-width: 18ch; }
+.geo-cards { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 64px; }
+.geo-cards > div { padding: 26px 24px 28px; min-height: 230px; display: flex; flex-direction: column; }
+.geo-cards .v { font-size: clamp(40px, 4.4vw, 60px); font-weight: 300; letter-spacing: -0.03em; line-height: 1; }
+.geo-cards .k { font-size: 15px; margin-top: 14px; line-height: 1.4; }
+.geo-cards .s { font-size: 13px; margin-top: auto; padding-top: 16px; opacity: 0.8; }
+.geo-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 56px; align-items: start; }
+.geo-h { margin: 0 0 14px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brown-400); font-weight: 500; }
+@media (max-width: 1100px) { .geo-cards { grid-template-columns: 1fr 1fr; } .geo-grid { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .geo-cards { grid-template-columns: 1fr; } }

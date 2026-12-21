@@ -63,7 +63,7 @@ export default function App() {
           <Timeline timeline={data.timeline} />
         </div>
       </section>
-      <WorldMap actors={data.actors} onPick={investigate} />
+      <WorldMap actors={data.actors} geo={data.geo} onPick={investigate} />
       <Anonymizers rows={data.anonymizers} actors={data.actors} onPick={investigate} />
       <Endpoints rows={data.endpoints} />
       <TimeToBlock data={data} onPick={investigate} />

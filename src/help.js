@@ -35,3 +35,13 @@ export const H = {
   tail: 'A replay of sampled edge log lines, normalized from WAF, gateway and auth logs into one schema. Click a line to investigate the IP.',
   pipeline: 'The five stages every log line goes through. Each is a small Python service behind an API.',
 }
+
+Object.assign(H, {
+  rightNow: 'Computed live in your browser from the current time: where the sun is overhead, and which exit nodes and real origins are in daylight now. The globe shades the night side to match.',
+  nightShare: 'Each request is placed on the local solar clock at the sender\'s inferred origin. This is the share that fell between 00:00 and 06:00 there.',
+  clockMismatch: 'Requests through a VPN/proxy/Tor where the exit location is at night (22:00–06:00) but the real origin is in daytime (08:00–22:00).',
+  distance: 'Great-circle distance between the inferred origin and the exit node, for anonymized IPs whose origin and exit are in different countries.',
+  mismatch: 'Anonymized IPs whose inferred origin country differs from the country the IP geolocates to.',
+  localHour: 'Requests by hour on the local solar clock at the inferred origin, as a share of each group\'s total so the two groups compare fairly.',
+  corridors: 'Origin → exit country pairs for anonymized traffic, ranked by requests. Red = the corridor\'s IPs were blocked.',
+})

@@ -7,7 +7,8 @@ A concept internal security platform for a cross-border consumer fintech, built 
 ## What it shows
 
 - **Traffic**: 24h of edge requests by 15-minute bucket, split into allowed, challenged and blocked
-- **Geolocation**: a rotating, draggable globe showing where each IP exits, plus an arc back to the inferred true origin for VPN, proxy, datacenter and Tor traffic
+- **Geolocation**: a rotating, draggable globe with the live day/night terminator, twilight and night-side city lights, showing where each IP exits, plus an arc back to the inferred true origin for VPN, proxy, datacenter and Tor traffic
+- **Geo analysis**: requests on the local clock at the real origin (attackers vs customers), clock mismatches between exit and origin, origin-to-exit distances and the busiest hidden corridors
 - **VPNs and proxies**: who uses them, which provider, origin → exit route, accounts, requests and blocks
 - **Endpoints**: what attackers go after (login, OTP, card verify, transfers, secret paths) and the decision mix on each
 - **Time to block**: seconds from an attacker's first malicious request to the edge 403, per rule and per IP

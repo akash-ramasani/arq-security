@@ -421,8 +421,11 @@ def _summarize(actors: list[Actor], start: float, now: float) -> dict:
     for lo, hi in zip(hist_edges, hist_edges[1:] + [None]):
         hist.append({"lo": lo, "hi": hi, "n": sum(1 for v in ttbs if v >= lo and (hi is None or v < hi))})
 
+    geo = _geo_analysis(actors)
+
     return {
         "generated_at": now, "window": {"start": start, "end": now, "bucket_s": BUCKET_S},
+        "geo": geo,
         "kpis": {
             "requests": total,
             "blocked_requests": sum(t["block"] for t in timeline),
@@ -442,6 +445,55 @@ def _summarize(actors: list[Actor], start: float, now: float) -> dict:
         "rules": rules,
         "ttb_histogram": hist,
         "tail": tail,
+    }
+
+
+def _solar_hour(t: float, lon: float) -> int:
+    """Local solar hour at a longitude: what the clock on the wall roughly says there."""
+    return int(((t % 86400) / 3600 + lon / 15) % 24)
+
+
+def _geo_analysis(actors: list[Actor]) -> dict:
+    """Where and when traffic really happens: local hour at the inferred origin vs the exit,
+    for customers and attackers, plus the busiest origin -> exit corridors."""
+    hours = {"customer": [0] * 24, "attacker": [0] * 24}
+    night = {"customer": [0, 0], "attacker": [0, 0]}  # [origin-night, total]
+    exit_night_origin_day = 0
+    anon_total = 0
+    corridors: dict = {}
+    distances = []
+    for a in actors:
+        group = "customer" if a.kind in ("customer", "traveler_vpn") else "attacker"
+        o_lat, o_lon = CITIES[a.origin_country][0][1], CITIES[a.origin_country][0][2]
+        for q in a.requests:
+            h = _solar_hour(q["t"], o_lon)
+            hours[group][h] += 1
+            night[group][1] += 1
+            if h < 6:
+                night[group][0] += 1
+            if a.anonymizer != "none":
+                anon_total += 1
+                he = _solar_hour(q["t"], a.lon)
+                if (he < 6 or he >= 22) and 8 <= h < 22:
+                    exit_night_origin_day += 1
+        if a.anonymizer != "none" and a.origin_country != a.exit_country:
+            km = _haversine(o_lat, o_lon, a.lat, a.lon)
+            distances.append(km)
+            k = (a.origin_country, a.exit_country)
+            c = corridors.setdefault(k, {"origin": COUNTRY_NAMES[k[0]], "origin_cc": k[0], "exit": COUNTRY_NAMES[k[1]],
+                                         "exit_cc": k[1], "ips": 0, "requests": 0, "blocked": 0, "km": round(km)})
+            c["ips"] += 1
+            c["requests"] += len(a.requests)
+            c["blocked"] += 1 if a.blocked_at else 0
+    distances.sort()
+    return {
+        "local_hours": hours,
+        "origin_night_share": {g: round(v[0] / max(v[1], 1), 3) for g, v in night.items()},
+        "exit_night_origin_day_share": round(exit_night_origin_day / max(anon_total, 1), 3),
+        "mismatched_ips": len(distances),
+        "median_km": round(_median(distances) or 0),
+        "max_km": round(distances[-1]) if distances else 0,
+        "corridors": sorted(corridors.values(), key=lambda c: -c["requests"])[:8],
     }
 
 

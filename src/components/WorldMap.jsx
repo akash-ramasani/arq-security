@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { ANON, fmt, flag } from '../format.js'
 import Globe from './Globe.jsx'
+import GeoAnalysis, { RightNow } from './GeoAnalysis.jsx'
 import { Help } from './Help.jsx'
 import { H } from '../help.js'
 
-export default function WorldMap({ actors, onPick }) {
+export default function WorldMap({ actors, geo, onPick }) {
   const [filter, setFilter] = useState('all')
   const shown = actors.filter((a) => filter === 'all' || (filter === 'anon' ? a.anonymizer !== 'none' : a.status === 'blocked'))
   
@@ -32,6 +33,7 @@ export default function WorldMap({ actors, onPick }) {
           <Globe actors={shown} onPick={onPick} />
         </div>
         <aside className="map-side">
+          <RightNow actors={actors} />
           <div className="seg" role="tablist">
             {[['all', 'All IPs'], ['anon', 'Anonymized'], ['blocked', 'Blocked']].map(([k, l]) => (
               <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
@@ -65,6 +67,7 @@ export default function WorldMap({ actors, onPick }) {
           </div>
         </aside>
       </div>
+      {geo && <GeoAnalysis geo={geo} />}
     </section>
   )
 }
